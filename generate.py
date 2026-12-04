@@ -39,9 +39,17 @@ def generate():
 
 def write(events,filename,title):
     lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Clean Festival Calendar//CN","CALSCALE:GREGORIAN",f"X-WR-CALNAME:{title}"]
-    for day,name in sorted(events):
+    spans=[]
+    for name in sorted({name for _,name in events}):
+        for day in sorted({day for day,n in events if n==name}):
+            if name.endswith("·放假") and spans and spans[-1][2]==name and spans[-1][1]==day:
+                start,_,_=spans[-1]
+                spans[-1]=(start,day+timedelta(days=1),name)
+            else:
+                spans.append((day,day+timedelta(days=1),name))
+    for day,end_day,name in sorted(spans):
         uid=hashlib.sha256(f"{day}:{name}".encode()).hexdigest()[:32]
-        lines.extend(["BEGIN:VEVENT",f"UID:{uid}@clean-festival-calendar","DTSTAMP:20261204T000000Z",f"DTSTART;VALUE=DATE:{day:%Y%m%d}",f"DTEND;VALUE=DATE:{day+timedelta(days=1):%Y%m%d}",f"SUMMARY:{name}","TRANSP:TRANSPARENT","END:VEVENT"])
+        lines.extend(["BEGIN:VEVENT",f"UID:{uid}@clean-festival-calendar","DTSTAMP:20261204T000000Z",f"DTSTART;VALUE=DATE:{day:%Y%m%d}",f"DTEND;VALUE=DATE:{end_day:%Y%m%d}",f"SUMMARY:{name.replace(chr(183), chr(32))}","TRANSP:TRANSPARENT","END:VEVENT"])
     lines.append("END:VCALENDAR")
     Path(filename).write_bytes(("\r\n".join(lines)+"\r\n").encode())
 if __name__=="__main__": generate()
