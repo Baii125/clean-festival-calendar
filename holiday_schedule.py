@@ -1,14 +1,33 @@
 from datetime import date,timedelta
-# Sources: https://www.beijing.gov.cn/cs/gncs/zcwj/202603/t20260327_4568275.html
-# https://www.shache.gov.cn/scx/c118335/202611/6dbd74b2ceba40f886c7decc9a81e527.shtml
-DATA={
-2026: ([(1,1,3,"元旦"),(2,15,23,"春节"),(4,4,6,"清明节"),(5,1,5,"劳动节"),(6,19,21,"端午节"),(9,25,27,"中秋节"),(10,1,7,"国庆节")],[(1,4),(2,14),(2,28),(5,9),(9,20),(10,10)]),
-2027: ([(1,1,3,"元旦"),(2,5,13,"春节"),(4,3,5,"清明节"),(5,1,5,"劳动节"),(6,9,9,"端午节"),(9,15,15,"中秋节"),(10,1,7,"国庆节")],[(1,31),(2,14),(5,8),(9,26),(10,9)])
-}
+from urllib.request import urlopen
+import json
+
+SOURCE="https://raw.githubusercontent.com/lanceliao/china-holiday-calender/master/holidayAPI.json"
+ALLOWED={"元旦","春节","清明节","劳动节","端午节","中秋节","国庆节"}
 def schedule():
-    events=[]
-    for year,(breaks,workdays) in DATA.items():
-        for month,start,end,name in breaks:
-            events.extend((date(year,month,day),name+"·放假") for day in range(start,end+1))
-        events.extend((date(year,m,d),"调休上班") for m,d in workdays)
-    return events
+    with urlopen(SOURCE,timeout=30) as response:
+        years=json.load(response)["Years"]
+    assert str(date.today().year) in years
+    events=set()
+    for year,items in years.items():
+        if int(year)<2026: continue
+        seen=set()
+        for item in items:
+            names=set(item["Name"].split("、"))
+            assert names and names<=ALLOWED and not seen.intersection(names)
+            seen.update(names)
+            start=date.fromisoformat(item["StartDate"])
+            end=date.fromisoformat(item["EndDate"])
+            duration=(end-start).days+1
+            assert 1<=duration<=15 and duration==item["Duration"]
+            assert start.year in (int(year)-1,int(year)) and end.year==int(year)
+            for i in range(duration):
+                events.add((start+timedelta(days=i),item["Name"]+"·放假"))
+            for raw in item["CompDays"]:
+                day=date.fromisoformat(raw)
+                assert day.year==int(year)
+                events.add((day,"调休上班"))
+        assert seen==ALLOWED
+    assert events
+    assert not ({d for d,n in events if n=="调休上班"} & {d for d,n in events if n.endswith("·放假")})
+    return sorted(events)
