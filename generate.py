@@ -35,7 +35,10 @@ def generate():
     write(events,"festivals.ics","民间节日")
     write(terms,"solar-terms.ics","二十四节气")
     from holiday_schedule import schedule
-    write(holidays+schedule(),"holidays.ics","中国法定节假日")
+    arrangements=schedule()
+    covered={(day,festival) for day,name in arrangements if name.endswith("·放假") for festival in name.removesuffix("·放假").split("、")}
+    holidays=[(day,name) for day,name in holidays if (day,name) not in covered]
+    write(holidays+arrangements,"holidays.ics","中国法定节假日")
 
 def write(events,filename,title):
     lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Clean Festival Calendar//CN","CALSCALE:GREGORIAN",f"X-WR-CALNAME:{title}"]
